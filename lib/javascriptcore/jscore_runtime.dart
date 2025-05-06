@@ -36,16 +36,18 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
 
     Pointer<Utf8> funcNameCString = 'sendMessage'.toNativeUtf8();
     var functionObject = jSObjectMakeFunctionWithCallback(
-        _globalContext,
-        jSStringCreateWithUTF8CString(funcNameCString),
-        Pointer.fromFunction(sendMessageBridgeFunction));
+      _globalContext,
+      jSStringCreateWithUTF8CString(funcNameCString),
+      Pointer.fromFunction(sendMessageBridgeFunction),
+    );
     jSObjectSetProperty(
-        _globalContext,
-        _globalObject,
-        jSStringCreateWithUTF8CString(funcNameCString),
-        functionObject,
-        jsObject.JSPropertyAttributes.kJSPropertyAttributeNone,
-        nullptr);
+      _globalContext,
+      _globalObject,
+      jSStringCreateWithUTF8CString(funcNameCString),
+      functionObject,
+      jsObject.JSPropertyAttributes.kJSPropertyAttributeNone,
+      nullptr,
+    );
     calloc.free(funcNameCString);
 
     init();
@@ -63,16 +65,20 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
 
     JSValuePointer exception = JSValuePointer();
     var jsValueRef = jSEvaluateScript(
-        _globalContext,
-        jSStringCreateWithUTF8CString(scriptCString),
-        nullptr,
-        sourceUrlCString != null
-            ? jSStringCreateWithUTF8CString(sourceUrlCString)
-            : nullptr,
-        1,
-        exception.pointer);
+      _globalContext,
+      jSStringCreateWithUTF8CString(scriptCString),
+      nullptr,
+      sourceUrlCString != null
+          ? jSStringCreateWithUTF8CString(sourceUrlCString)
+          : nullptr,
+      1,
+      exception.pointer,
+    );
     calloc.free(scriptCString);
-    calloc.free(sourceUrlCString as Pointer<NativeType>);
+
+    if (sourceUrlCString != null) {
+      calloc.free(sourceUrlCString as Pointer<NativeType>);
+    }
 
     String result;
 
@@ -132,15 +138,22 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
   }
 
   static Pointer sendMessageBridgeFunction(
-      Pointer ctx,
-      Pointer function,
-      Pointer thisObject,
-      int argumentCount,
-      Pointer<Pointer> arguments,
-      Pointer<Pointer> exception) {
+    Pointer ctx,
+    Pointer function,
+    Pointer thisObject,
+    int argumentCount,
+    Pointer<Pointer> arguments,
+    Pointer<Pointer> exception,
+  ) {
     if (_sendMessageDartFunc != null) {
       return _sendMessageDartFunc!(
-          ctx, function, thisObject, argumentCount, arguments, exception);
+        ctx,
+        function,
+        thisObject,
+        argumentCount,
+        arguments,
+        exception,
+      );
     }
     return nullptr;
   }
@@ -151,17 +164,23 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
     } else if (jSValueIsUndefined(_globalContext, jsValueRef) == 1) {
       return 'undefined';
     }
-    var resultJsString =
-        jSValueToStringCopy(_globalContext, jsValueRef, nullptr);
+    var resultJsString = jSValueToStringCopy(
+      _globalContext,
+      jsValueRef,
+      nullptr,
+    );
     var resultCString = jSStringGetCharactersPtr(resultJsString);
     int resultCStringLength = jSStringGetLength(resultJsString);
     if (resultCString == nullptr) {
       return 'null';
     }
-    String result = String.fromCharCodes(Uint16List.view(
+    String result = String.fromCharCodes(
+      Uint16List.view(
         resultCString.cast<Uint16>().asTypedList(resultCStringLength).buffer,
         0,
-        resultCStringLength));
+        resultCStringLength,
+      ),
+    );
     jSStringRelease(resultJsString);
     return result;
   }
@@ -169,12 +188,13 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
   static jsObject.JSObjectCallAsFunctionCallbackDart? _sendMessageDartFunc;
 
   Pointer _sendMessage(
-      Pointer ctx,
-      Pointer function,
-      Pointer thisObject,
-      int argumentCount,
-      Pointer<Pointer> arguments,
-      Pointer<Pointer> exception) {
+    Pointer ctx,
+    Pointer function,
+    Pointer thisObject,
+    int argumentCount,
+    Pointer<Pointer> arguments,
+    Pointer<Pointer> exception,
+  ) {
     final channelFunctions =
         JavascriptRuntime.channelFunctionsRegistered[getEngineInstanceId()]!;
 
@@ -191,7 +211,8 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
         return JSValue.makeFromJSONString(context, encoded).pointer;
       } catch (err) {
         print(
-            'Could not encode return value of message on channel $channelName to json... returning null');
+          'Could not encode return value of message on channel $channelName to json... returning null',
+        );
       }
     } else {
       print('No channel $channelName registered');
@@ -208,21 +229,24 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
         .toNativeUtf8();
 
     var jsValueRef = jSEvaluateScript(
-        _globalContext,
-        jSStringCreateWithUTF8CString(scriptCString),
-        nullptr,
-        nullptr,
-        1,
-        nullptr);
+      _globalContext,
+      jSStringCreateWithUTF8CString(scriptCString),
+      nullptr,
+      nullptr,
+      1,
+      nullptr,
+    );
     calloc.free(scriptCString);
 
     future.then((value) {
       final encoded = json.encode(value);
       evaluate(
-          '__JSC_promise_result$id.resolve($encoded); __JSC_promise_result$id = null;');
+        '__JSC_promise_result$id.resolve($encoded); __JSC_promise_result$id = null;',
+      );
     }).catchError((error) {
       evaluate(
-          '__JSC_promise_result$id.reject("$error"); __JSC_promise_result$id = null;');
+        '__JSC_promise_result$id.reject("$error"); __JSC_promise_result$id = null;',
+      );
     });
     return jsValueRef;
   }
@@ -242,7 +266,8 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
 
     if (exceptionValue.isObject) {
       throw Exception(
-          'ERROR: ${exceptionValue.toObject().getProperty("message").string}');
+        'ERROR: ${exceptionValue.toObject().getProperty("message").string}',
+      );
     } else {
       isPromise = result.isObject &&
           result.toObject().getProperty('then').isObject &&
