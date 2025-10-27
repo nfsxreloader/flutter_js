@@ -75,7 +75,6 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
       exception.pointer,
     );
     calloc.free(scriptCString);
-
     if (sourceUrlCString != null) {
       calloc.free(sourceUrlCString as Pointer<NativeType>);
     }
@@ -91,7 +90,8 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
       result = _getJsValue(jsValueRef);
       JSValue resultValue = JSValuePointer(jsValueRef).getValue(context);
 
-      isPromise = resultValue.isObject &&
+      isPromise =
+          resultValue.isObject &&
           resultValue.toObject().getProperty('then').isObject &&
           resultValue.toObject().getProperty('catch').isObject;
     }
@@ -223,10 +223,11 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
 
   Pointer<NativeType> _constructPromiseFor(Future future) {
     final id = future.hashCode;
-    Pointer<Utf8> scriptCString = ('var __JSC_promise_result$id = {};' +
-            'new Promise(function(resolve, reject) { __JSC_promise_result$id.resolve = resolve;' +
-            ' __JSC_promise_result$id.reject = reject;});')
-        .toNativeUtf8();
+    Pointer<Utf8> scriptCString =
+        ('var __JSC_promise_result$id = {};' +
+                'new Promise(function(resolve, reject) { __JSC_promise_result$id.resolve = resolve;' +
+                ' __JSC_promise_result$id.reject = reject;});')
+            .toNativeUtf8();
 
     var jsValueRef = jSEvaluateScript(
       _globalContext,
@@ -238,16 +239,18 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
     );
     calloc.free(scriptCString);
 
-    future.then((value) {
-      final encoded = json.encode(value);
-      evaluate(
-        '__JSC_promise_result$id.resolve($encoded); __JSC_promise_result$id = null;',
-      );
-    }).catchError((error) {
-      evaluate(
-        '__JSC_promise_result$id.reject("$error"); __JSC_promise_result$id = null;',
-      );
-    });
+    future
+        .then((value) {
+          final encoded = json.encode(value);
+          evaluate(
+            '__JSC_promise_result$id.resolve($encoded); __JSC_promise_result$id = null;',
+          );
+        })
+        .catchError((error) {
+          evaluate(
+            '__JSC_promise_result$id.reject("$error"); __JSC_promise_result$id = null;',
+          );
+        });
     return jsValueRef;
   }
 
@@ -269,7 +272,8 @@ class JavascriptCoreRuntime extends JavascriptRuntime {
         'ERROR: ${exceptionValue.toObject().getProperty("message").string}',
       );
     } else {
-      isPromise = result.isObject &&
+      isPromise =
+          result.isObject &&
           result.toObject().getProperty('then').isObject &&
           result.toObject().getProperty('catch').isObject;
     }
